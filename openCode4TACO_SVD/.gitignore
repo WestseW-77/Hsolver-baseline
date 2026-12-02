@@ -1,0 +1,11 @@
+build/
+.vscode/
+*.csv
+.cache/
+log/
+ncu_tmp/
+copyCode/
+*.ptx
+*.cubin
+*.sass
+

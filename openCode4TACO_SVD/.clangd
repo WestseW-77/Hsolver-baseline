@@ -1,0 +1,17 @@
+CompileFlags:
+    Remove:
+        - '-forward-unknown-to-host-compiler'
+        - '--generate-code*'
+        - '-arch=*'
+        - '-Xcompiler=-fopenmp'
+        - '--extended-lambda'
+        - '-Xlinker=-allow-multiple-definition'
+        - '-rdc=true'
+    Add:
+        -  '--no-cuda-version-check'
+        -  '--cuda-path=/usr/local/cuda-12.6'
+        -  '-I./inc'
+        -  '-I./util/inc'
+        -  '-I./util/inc/SVD'
+        -  '-I./api/inc'
+        -  '-I/opt/intel/oneapi/mkl/2025.0/include'
