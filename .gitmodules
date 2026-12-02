@@ -1,0 +1,15 @@
+[submodule "EVD4SC2025"]
+	path = EVD4SC2025
+	url = https://github.com/hansheng1001/EVD4SC2025.git
+[submodule "OSLA"]
+	path = OSLA
+	url = https://github.com/uestc-ndsl-hpc/OSLA.git
+[submodule "TPDS-QR"]
+	path = TPDS-QR
+	url = https://github.com/Orgline/TPDS-QR.git
+[submodule "Tensor-BLAS"]
+	path = Tensor-BLAS
+	url = https://github.com/Orgline/Tensor-BLAS.git
+[submodule "openCode4TACO_SVD"]
+	path = openCode4TACO_SVD
+	url = git@github.com:hansheng1001/openCode4TACO_SVD.git
