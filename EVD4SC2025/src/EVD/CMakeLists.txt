@@ -1,6 +1,33 @@
 
 file(GLOB CODE_SOURCES "*.cu")
 
+set(_EVD_MKL_ROOT_HINTS "$ENV{MKLROOT}" "$ENV{CONDA_PREFIX}")
+find_path(EVD_MKL_INCLUDE_DIR
+          NAMES mkl_lapacke.h
+          HINTS ${_EVD_MKL_ROOT_HINTS}
+          PATH_SUFFIXES include)
+find_library(EVD_MKL_GF_ILP64_LIBRARY
+             NAMES mkl_gf_ilp64
+             HINTS ${_EVD_MKL_ROOT_HINTS}
+             PATH_SUFFIXES lib lib/intel64)
+find_library(EVD_MKL_GNU_THREAD_LIBRARY
+             NAMES mkl_gnu_thread
+             HINTS ${_EVD_MKL_ROOT_HINTS}
+             PATH_SUFFIXES lib lib/intel64)
+find_library(EVD_MKL_CORE_LIBRARY
+             NAMES mkl_core
+             HINTS ${_EVD_MKL_ROOT_HINTS}
+             PATH_SUFFIXES lib lib/intel64)
+
+if(NOT EVD_MKL_INCLUDE_DIR OR
+   NOT EVD_MKL_GF_ILP64_LIBRARY OR
+   NOT EVD_MKL_GNU_THREAD_LIBRARY OR
+   NOT EVD_MKL_CORE_LIBRARY)
+    message(FATAL_ERROR
+            "EVD requires oneMKL development files. Set MKLROOT or activate a Conda environment containing mkl-devel.")
+endif()
+
+message(STATUS "EVD oneMKL include: ${EVD_MKL_INCLUDE_DIR}")
 
 foreach(SRC ${CODE_SOURCES})
     get_filename_component(NAME ${SRC} NAME_WE)
@@ -19,7 +46,13 @@ foreach(SRC ${CODE_SOURCES})
 
     if(${NAME} STREQUAL "myEVD" OR ${NAME} STREQUAL "myEVD_fp32")
         target_compile_definitions(${NAME} PRIVATE MKL_ILP64)
-        target_link_libraries(${NAME} mkl_gf_ilp64 mkl_gnu_thread mkl_core gomp "-fopenmp")
+        target_include_directories(${NAME} PRIVATE ${EVD_MKL_INCLUDE_DIR})
+        target_link_libraries(${NAME}
+                              ${EVD_MKL_GF_ILP64_LIBRARY}
+                              ${EVD_MKL_GNU_THREAD_LIBRARY}
+                              ${EVD_MKL_CORE_LIBRARY}
+                              gomp
+                              "-fopenmp")
     endif()
     
 
