@@ -1,5 +1,8 @@
-/build/
-/cmake-build-*/
+# Keep build trees local to each project, but never track them.
+**/build/
+**/build-*/
+**/cmake-build-*/
+**/bulid/
 
 *.log
 *.out
