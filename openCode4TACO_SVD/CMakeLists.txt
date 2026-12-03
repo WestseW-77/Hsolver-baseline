@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.12)
 
-set(CMAKE_BUILD_TYPE "Debug")
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE "Release" CACHE STRING "CMake build type" FORCE)
+endif()
 set(CMAKE_CXX_FLAGS_DEBUG "$ENV{CXXFLAGS} -O0 -Wall -g -G -lineinfo -ggdb -DDEBUG")
 set(CMAKE_C_FLAGS_DEBUG "$ENV{CFLAGS} -O0 -Wall -g -G -lineinfo -ggdb -DDEBUG")
 
@@ -21,11 +23,13 @@ set(CMAKE_CUDA_USE_RESPONSE_FILE_FOR_OBJECTS 0)
 
 set(CMAKE_VERBOSE_MAKEFILE ON)
 
-#H100 90
-#2880Ti 75
-#4090 89
-# A100 80
-set(CMAKE_CUDA_ARCHITECTURES 80)
+# H200: 90
+# 2080 Ti: 75
+# RTX 4090: 89
+# A100: 80
+if(NOT CMAKE_CUDA_ARCHITECTURES)
+  set(CMAKE_CUDA_ARCHITECTURES 80)
+endif()
 
 project(myqrcode LANGUAGES CXX CUDA)
 

@@ -16,6 +16,11 @@ constexpr int warp_num = 32;
 constexpr float epsilon = 1e-7;
 constexpr dim3 block(warp_size, warp_num);
 
+static inline size_t matrix_offset(int row, int col, int ld) {
+  return static_cast<size_t>(row) +
+         static_cast<size_t>(col) * static_cast<size_t>(ld);
+}
+
 struct GeqrfTiming {
   bool enabled = false;
   cudaEvent_t stage_start = nullptr;
@@ -155,7 +160,8 @@ static __inline__ __device__ T warp_all_reduce_sum(T val) {
   return val;
 }
 
-__global__ void tsqr_n32_float(int m, float *A, int lda, float *R, int ldr) {
+__global__ __launch_bounds__(warp_size * warp_num, 1) void tsqr_n32_float(
+    int m, float *A, int lda, float *R, int ldr) {
 
   const int lane_id = threadIdx.x;
   const int warp_id = threadIdx.y;
@@ -672,29 +678,33 @@ static void tsqr_segment_db(float *d_A, float *d_W, float *d_Y, float *d_R,
     timing->StageStart();
   }
   cublasSgemm(cublas_handle, CUBLAS_OP_T, CUBLAS_OP_N, half_i, half_i, rows,
-              &alpha, d_W, lda, d_A + half_i * lda, lda, &beta, work1, ldwork);
+              &alpha, d_W, lda, d_A + matrix_offset(0, half_i, lda), lda,
+              &beta, work1, ldwork);
   cublasSgemm(cublas_handle, CUBLAS_OP_N, CUBLAS_OP_N, rows, half_i, half_i,
               &minus_alpha, d_Y, lda, work1, ldwork, &alpha,
-              d_A + half_i * lda, lda);
+              d_A + matrix_offset(0, half_i, lda), lda);
   cudaDeviceSynchronize();
   if (timing) {
     timing->StageStop(timing->update_ms, timing->update_calls);
   }
 
-  tsqr_segment_db(d_A + half_i + half_i * lda, d_W + half_i + half_i * lda,
-                  d_Y + half_i + half_i * lda, d_R, work1, work2, ldwork, lda,
-                  half_i, rows - half_i, b, cublas_handle, tsqr_work,
-                  tsqr_work_elems, timing, panel_backend, cusolver_handle,
-                  panel_tau, panel_work, panel_lwork, panel_info);
+  tsqr_segment_db(d_A + matrix_offset(half_i, half_i, lda),
+                  d_W + matrix_offset(half_i, half_i, lda),
+                  d_Y + matrix_offset(half_i, half_i, lda), d_R, work1, work2,
+                  ldwork, lda, half_i, rows - half_i, b, cublas_handle,
+                  tsqr_work, tsqr_work_elems, timing, panel_backend,
+                  cusolver_handle, panel_tau, panel_work, panel_lwork,
+                  panel_info);
 
   if (timing) {
     timing->StageStart();
   }
   cublasSgemm(cublas_handle, CUBLAS_OP_T, CUBLAS_OP_N, half_i, half_i, rows,
-              &alpha, d_Y, lda, d_W + half_i * lda, lda, &beta, work1, ldwork);
+              &alpha, d_Y, lda, d_W + matrix_offset(0, half_i, lda), lda,
+              &beta, work1, ldwork);
   cublasSgemm(cublas_handle, CUBLAS_OP_N, CUBLAS_OP_N, rows, half_i, half_i,
               &minus_alpha, d_W, lda, work1, ldwork, &alpha,
-              d_W + half_i * lda, lda);
+              d_W + matrix_offset(0, half_i, lda), lda);
   cudaDeviceSynchronize();
   if (timing) {
     timing->StageStop(timing->update_ms, timing->update_calls);
@@ -727,15 +737,16 @@ static void iterative_qr_db(float *d_A, int m, int n, int nb, int b, float *d_W,
       const int rows = m - currm;
       const int cols = i;
 
-      tsqr_segment_db(d_A + currm + currn * lda, d_W + currm + currn * lda,
-                      d_Y + currm + currn * lda, d_R, work1, work2, ldwork1,
-                      lda, cols, rows, b, cublas_handle, tsqr_work,
-                      tsqr_work_elems, timing, panel_backend, cusolver_handle,
-                      panel_tau, panel_work, panel_lwork, panel_info);
+      const size_t current_offset = matrix_offset(currm, currn, lda);
+      tsqr_segment_db(d_A + current_offset, d_W + current_offset,
+                      d_Y + current_offset, d_R, work1, work2, ldwork1, lda,
+                      cols, rows, b, cublas_handle, tsqr_work, tsqr_work_elems,
+                      timing, panel_backend, cusolver_handle, panel_tau,
+                      panel_work, panel_lwork, panel_info);
 
-      float *d_W_current = d_W + currm + currn * lda;
-      float *d_Y_current = d_Y + currm + currn * lda;
-      float *d_A_current = d_A + currm + currn * lda;
+      float *d_W_current = d_W + current_offset;
+      float *d_Y_current = d_Y + current_offset;
+      float *d_A_current = d_A + current_offset;
 
       if (!flag) {
         prei = i;
@@ -748,19 +759,21 @@ static void iterative_qr_db(float *d_A, int m, int n, int nb, int b, float *d_W,
         }
         cublasSgemm(cublas_handle, CUBLAS_OP_T, CUBLAS_OP_N, prei, i,
                     m - currm, &alpha, d_W_current, lda,
-                    d_A_current + prei * lda, lda, &beta, work1, ldwork1);
+                    d_A_current + matrix_offset(0, prei, lda), lda, &beta,
+                    work1, ldwork1);
         cublasSgemm(cublas_handle, CUBLAS_OP_N, CUBLAS_OP_N, m - currm, i, prei,
                     &minus_alpha, d_Y_current, lda, work1, ldwork1, &alpha,
-                    d_A_current + prei * lda, lda);
+                    d_A_current + matrix_offset(0, prei, lda), lda);
 
         const int tail_cols = nb - 2 * i;
         cublasSgemm(cublas_handle, CUBLAS_OP_T, CUBLAS_OP_N, prei, tail_cols,
                     m - currm, &alpha, d_W_current, lda,
-                    d_A_current + (prei + i) * lda, lda, &beta, work2,
-                    ldwork1);
+                    d_A_current + matrix_offset(0, prei + i, lda), lda, &beta,
+                    work2, ldwork1);
         cublasSgemm(cublas_handle, CUBLAS_OP_N, CUBLAS_OP_N, m - currm,
                     tail_cols, prei, &minus_alpha, d_Y_current, lda, work2,
-                    ldwork1, &alpha, d_A_current + (prei + i) * lda, lda);
+                    ldwork1, &alpha,
+                    d_A_current + matrix_offset(0, prei + i, lda), lda);
         cudaDeviceSynchronize();
         if (timing) {
           timing->StageStop(timing->update_ms, timing->update_calls);
@@ -773,12 +786,13 @@ static void iterative_qr_db(float *d_A, int m, int n, int nb, int b, float *d_W,
         }
         cublasSgemm(cublas_handle, CUBLAS_OP_T, CUBLAS_OP_N,
                     currn - j * nb, prei, m - currm, &alpha,
-                    d_Y + currm + j * nb * lda, lda, d_W_current, lda, &beta,
-                    work1, ldwork1);
+                    d_Y + matrix_offset(currm, j * nb, lda), lda, d_W_current,
+                    lda, &beta, work1, ldwork1);
         cublasSgemm(cublas_handle, CUBLAS_OP_N, CUBLAS_OP_N, m - j * nb, prei,
                     currm - j * nb, &minus_alpha,
-                    d_W + j * nb + j * nb * lda, lda, work1, ldwork1, &alpha,
-                    d_W + j * nb + currn * lda, lda);
+                    d_W + matrix_offset(j * nb, j * nb, lda), lda, work1,
+                    ldwork1, &alpha,
+                    d_W + matrix_offset(j * nb, currn, lda), lda);
         cudaDeviceSynchronize();
         if (timing) {
           timing->StageStop(timing->update_ms, timing->update_calls);
@@ -792,9 +806,11 @@ static void iterative_qr_db(float *d_A, int m, int n, int nb, int b, float *d_W,
     }
 
     if (currn != n) {
-      float *d_W_current = d_W + currm - nb + (currn - nb) * lda;
-      float *d_Y_current = d_Y + currm - nb + (currn - nb) * lda;
-      float *d_A_current = d_A + currm - nb + currn * lda;
+      float *d_W_current =
+          d_W + matrix_offset(currm - nb, currn - nb, lda);
+      float *d_Y_current =
+          d_Y + matrix_offset(currm - nb, currn - nb, lda);
+      float *d_A_current = d_A + matrix_offset(currm - nb, currn, lda);
       const int trailing_cols = n - (j + 1) * nb;
       if (timing) {
         timing->StageStart();
@@ -820,11 +836,11 @@ static void iterative_qr_db(float *d_A, int m, int n, int nb, int b, float *d_W,
         const int ldwork2 = full_cols;
         cublasSgemm(cublas_handle, CUBLAS_OP_T, CUBLAS_OP_N, full_cols, nb,
                     m - full_cols, &alpha, d_Y + full_cols, lda,
-                    d_W + full_cols + full_cols * lda, lda, &beta, work2,
-                    ldwork2);
+                    d_W + matrix_offset(full_cols, full_cols, lda), lda, &beta,
+                    work2, ldwork2);
         cublasSgemm(cublas_handle, CUBLAS_OP_N, CUBLAS_OP_N, m, nb, full_cols,
                     &minus_alpha, d_W, lda, work2, ldwork2, &alpha,
-                    d_W + full_cols * lda, lda);
+                    d_W + matrix_offset(0, full_cols, lda), lda);
         cudaDeviceSynchronize();
       }
     } else {
@@ -922,9 +938,9 @@ oslaStatus_t oslaSgeqrf(oslaHandle_t handle, int m, int n, float *A, int lda,
   float *R = Workspace;
   Workspace += b * b;
   float *Y = Workspace;
-  Workspace += m * n;
+  Workspace += static_cast<size_t>(m) * static_cast<size_t>(n);
   float *W = Workspace;
-  Workspace += m * n;
+  Workspace += static_cast<size_t>(m) * static_cast<size_t>(n);
   float *tsqr_work = Y;
   size_t tsqr_work_elems = static_cast<size_t>(m) * n * 2;
   cublasHandle_t cublas_handle = nullptr;
@@ -937,17 +953,17 @@ oslaStatus_t oslaSgeqrf(oslaHandle_t handle, int m, int n, float *A, int lda,
       // tsqr
       auto panel_n = b;
       timing.StageStart();
-      tsqr_n32_float_recursive(cublas_handle, m, A + inner_index * lda, lda, R,
-                               panel_n, tsqr_work, tsqr_work_elems);
+      float *panel_A = A + matrix_offset(0, inner_index, lda);
+      tsqr_n32_float_recursive(cublas_handle, m, panel_A, lda, R, panel_n,
+                               tsqr_work, tsqr_work_elems);
       timing.StageStop(timing.tsqr_ms, timing.tsqr_calls);
       dim3 grid((m + tsqr_n32_block_size - 1) / tsqr_n32_block_size);
       timing.StageStart();
-      generate_wy_float<<<grid, block>>>(m, n, A + inner_index * lda, lda, Y,
-                                         lda, W, lda, Workspace);
+      generate_wy_float<<<grid, block>>>(m, n, panel_A, lda, Y, lda, W, lda,
+                                         Workspace);
       timing.StageStop(timing.wy_ms, timing.wy_calls);
       // write R to Upper b * b
-      write_R_to_upper_block<<<1, block>>>(b, b, R, b, A + inner_index * lda,
-                                           lda);
+      write_R_to_upper_block<<<1, block>>>(b, b, R, b, panel_A, lda);
       cudaDeviceSynchronize();
     }
   }

@@ -1,7 +1,17 @@
 #include "internal/osla_common.h"
 #include "internal/osla_internal.h"
 #include "osla.h"
+#include <cstddef>
 #include <limits>
+
+namespace {
+
+size_t matrix_offset(int row, int col, int ld) {
+  return static_cast<size_t>(row) +
+         static_cast<size_t>(col) * static_cast<size_t>(ld);
+}
+
+} // namespace
 
 oslaStatus_t oslaSpotrf_bufferSize(oslaHandle_t handle, oslaFillMode_t uplo,
                                    int n, float *A, int lda, int64_t *Lwork) {
@@ -49,7 +59,8 @@ oslaStatus_t oslaSpotrf(oslaHandle_t handle, oslaFillMode_t uplo, int n,
          inner_index < outer_index + nb - 1 && inner_index < n;
          inner_index += b) {
       cusolverDnSpotrf(oslaUnwrapHandle(handle), oslaUnwrapFillMode(uplo), b,
-                       A + inner_index * lda + inner_index, lda, Workspace,
+                       A + matrix_offset(inner_index, inner_index, lda), lda,
+                       Workspace,
                        lwork_int, devInfo);
       if (inner_index + b >= n)
         break;
@@ -58,8 +69,8 @@ oslaStatus_t oslaSpotrf(oslaHandle_t handle, oslaFillMode_t uplo, int n,
       float alpha = 1.0f;
       cublasStrsm(cublas_handle, CUBLAS_SIDE_RIGHT, CUBLAS_FILL_MODE_LOWER,
                   CUBLAS_OP_T, CUBLAS_DIAG_NON_UNIT, m_total, nb_int, &alpha,
-                  A + inner_index * lda + inner_index, lda,
-                  A + (inner_index + b) + inner_index * lda, lda);
+                  A + matrix_offset(inner_index, inner_index, lda), lda,
+                  A + matrix_offset(inner_index + b, inner_index, lda), lda);
       if (inner_index + b >= outer_index + nb - 1)
         break;
       auto k = inner_index + b - outer_index;
@@ -67,9 +78,13 @@ oslaStatus_t oslaSpotrf(oslaHandle_t handle, oslaFillMode_t uplo, int n,
         float alpha = -1.0f;
         float beta = 1.0f;
         cublasSgemm_v2(cublas_handle, CUBLAS_OP_N, CUBLAS_OP_T, m_total, b, k,
-                       &alpha, A + (inner_index + b) + outer_index * lda, lda,
-                       A + (inner_index + b) + outer_index * lda, lda, &beta,
-                       A + (inner_index + b) + (inner_index + b) * lda, lda);
+                       &alpha,
+                       A + matrix_offset(inner_index + b, outer_index, lda),
+                       lda,
+                       A + matrix_offset(inner_index + b, outer_index, lda),
+                       lda, &beta,
+                       A + matrix_offset(inner_index + b, inner_index + b, lda),
+                       lda);
       }
     }
     if (outer_index + nb >= n)
@@ -77,14 +92,17 @@ oslaStatus_t oslaSpotrf(oslaHandle_t handle, oslaFillMode_t uplo, int n,
     float alpha = -1.0f;
     float beta = 1.0f;
     cublasSsyrk(cublas_handle, CUBLAS_FILL_MODE_LOWER, CUBLAS_OP_N, nb,
-                outer_index + nb, &alpha, A + outer_index + nb, lda, &beta,
-                A + outer_index + nb + (outer_index + nb) * lda, lda);
+                outer_index + nb, &alpha,
+                A + matrix_offset(outer_index + nb, 0, lda), lda, &beta,
+                A + matrix_offset(outer_index + nb, outer_index + nb, lda),
+                lda);
     if (outer_index + 2 * nb >= n)
       continue;
     cublasSgemm(cublas_handle, CUBLAS_OP_N, CUBLAS_OP_T,
                 n - outer_index - 2 * nb, nb, outer_index + nb, &alpha,
-                A + outer_index * lda + 2 * nb, lda, A + outer_index * lda + nb,
-                lda, &beta, A + outer_index + 2 * nb + (outer_index + nb) * lda,
+                A + matrix_offset(2 * nb, outer_index, lda), lda,
+                A + matrix_offset(nb, outer_index, lda), lda, &beta,
+                A + matrix_offset(outer_index + 2 * nb, outer_index + nb, lda),
                 lda);
   }
   cublasDestroy(cublas_handle);
@@ -111,7 +129,8 @@ oslaStatus_t oslaDpotrf(oslaHandle_t handle, oslaFillMode_t uplo, int n,
          inner_index < outer_index + nb - 1 && inner_index < n;
          inner_index += b) {
       cusolverDnDpotrf(oslaUnwrapHandle(handle), oslaUnwrapFillMode(uplo), b,
-                       A + inner_index * lda + inner_index, lda, Workspace,
+                       A + matrix_offset(inner_index, inner_index, lda), lda,
+                       Workspace,
                        lwork_int, devInfo);
       if (inner_index + b >= n)
         break;
@@ -120,8 +139,8 @@ oslaStatus_t oslaDpotrf(oslaHandle_t handle, oslaFillMode_t uplo, int n,
       double alpha = 1.0;
       cublasDtrsm(cublas_handle, CUBLAS_SIDE_RIGHT, CUBLAS_FILL_MODE_LOWER,
                   CUBLAS_OP_T, CUBLAS_DIAG_NON_UNIT, m_total, nb_int, &alpha,
-                  A + inner_index * lda + inner_index, lda,
-                  A + (inner_index + b) + inner_index * lda, lda);
+                  A + matrix_offset(inner_index, inner_index, lda), lda,
+                  A + matrix_offset(inner_index + b, inner_index, lda), lda);
       if (inner_index + b >= outer_index + nb - 1)
         break;
       auto k = inner_index + b - outer_index;
@@ -129,9 +148,13 @@ oslaStatus_t oslaDpotrf(oslaHandle_t handle, oslaFillMode_t uplo, int n,
         double alpha = -1.0;
         double beta = 1.0;
         cublasDgemm_v2(cublas_handle, CUBLAS_OP_N, CUBLAS_OP_T, m_total, b, k,
-                       &alpha, A + (inner_index + b) + outer_index * lda, lda,
-                       A + (inner_index + b) + outer_index * lda, lda, &beta,
-                       A + (inner_index + b) + (inner_index + b) * lda, lda);
+                       &alpha,
+                       A + matrix_offset(inner_index + b, outer_index, lda),
+                       lda,
+                       A + matrix_offset(inner_index + b, outer_index, lda),
+                       lda, &beta,
+                       A + matrix_offset(inner_index + b, inner_index + b, lda),
+                       lda);
       }
     }
     if (outer_index + nb >= n)
@@ -139,14 +162,17 @@ oslaStatus_t oslaDpotrf(oslaHandle_t handle, oslaFillMode_t uplo, int n,
     double alpha = -1.0;
     double beta = 1.0;
     cublasDsyrk(cublas_handle, CUBLAS_FILL_MODE_LOWER, CUBLAS_OP_N, nb,
-                outer_index + nb, &alpha, A + outer_index + nb, lda, &beta,
-                A + outer_index + nb + (outer_index + nb) * lda, lda);
+                outer_index + nb, &alpha,
+                A + matrix_offset(outer_index + nb, 0, lda), lda, &beta,
+                A + matrix_offset(outer_index + nb, outer_index + nb, lda),
+                lda);
     if (outer_index + 2 * nb >= n)
       continue;
     cublasDgemm(cublas_handle, CUBLAS_OP_N, CUBLAS_OP_T,
                 n - outer_index - 2 * nb, nb, outer_index + nb, &alpha,
-                A + outer_index * lda + 2 * nb, lda, A + outer_index * lda + nb,
-                lda, &beta, A + outer_index + 2 * nb + (outer_index + nb) * lda,
+                A + matrix_offset(2 * nb, outer_index, lda), lda,
+                A + matrix_offset(nb, outer_index, lda), lda, &beta,
+                A + matrix_offset(outer_index + 2 * nb, outer_index + nb, lda),
                 lda);
   }
   cublasDestroy(cublas_handle);

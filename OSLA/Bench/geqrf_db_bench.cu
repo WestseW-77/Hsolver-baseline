@@ -35,6 +35,7 @@ struct Options {
   int warmup = kDefaultWarmup;
   bool with_q = false;
   bool stage_timing = true;
+  bool run_cusolver_reference = true;
   PanelBackend panel_backend = PanelBackend::kTsqr;
 };
 
@@ -103,7 +104,9 @@ __global__ void SetIdentityKernel(int m, int n, T *A, int lda) {
   const int row = blockIdx.x * blockDim.x + threadIdx.x;
   const int col = blockIdx.y * blockDim.y + threadIdx.y;
   if (row < m && col < n) {
-    A[row + col * lda] = (row == col) ? static_cast<T>(1) : static_cast<T>(0);
+    const size_t offset = static_cast<size_t>(row) +
+                          static_cast<size_t>(col) * static_cast<size_t>(lda);
+    A[offset] = (row == col) ? static_cast<T>(1) : static_cast<T>(0);
   }
 }
 
@@ -129,9 +132,12 @@ void GenerateExplicitQFromWY(int m, int n, int nb, const float *W, const float *
       Fail("GenerateExplicitQFromWY: work buffer too small");
     }
 
-    const float *W_k = W + start + start * m;
-    const float *Y_k = Y + start + start * m;
-    float *Q_k = Q + start + start * m;
+    const size_t diagonal_offset =
+        static_cast<size_t>(start) +
+        static_cast<size_t>(start) * static_cast<size_t>(m);
+    const float *W_k = W + diagonal_offset;
+    const float *Y_k = Y + diagonal_offset;
+    float *Q_k = Q + diagonal_offset;
 
     CheckCublas(cublasSgemm(cublas_handle, CUBLAS_OP_T, CUBLAS_OP_N, kb, cols_sub,
                             m_sub, &alpha, Y_k, m, Q_k, m, &beta0, work, kb),
@@ -182,9 +188,10 @@ void PrintUsage(const char *prog) {
             << "  --with-q                benchmark explicit Q generation\n"
             << "  --no-q                  benchmark factorization only\n"
             << "  --panel-backend <tsqr|cusolver>  panel factorization backend in geqrf_db\n"
+            << "  --only-osla             skip the separate cuSOLVER reference benchmark\n"
             << "  --stage-timing          keep stage timing on (default)\n"
             << "  --no-stage-timing       accepted but ignored for tsqr stage benchmark\n"
-            << "  (always runs both tsqr(geqrf_db) and cusolver comparisons)\n";
+            << "  (runs both OSLA and cuSOLVER unless --only-osla is used)\n";
 }
 
 Options ParseArgs(int argc, char **argv) {
@@ -208,6 +215,8 @@ Options ParseArgs(int argc, char **argv) {
       opts.with_q = false;
     } else if (std::strcmp(argv[i], "--panel-backend") == 0 && i + 1 < argc) {
       opts.panel_backend = ParsePanelBackend(argv[++i]);
+    } else if (std::strcmp(argv[i], "--only-osla") == 0) {
+      opts.run_cusolver_reference = false;
     } else if (std::strcmp(argv[i], "--stage-timing") == 0) {
       opts.stage_timing = true;
     } else if (std::strcmp(argv[i], "--no-stage-timing") == 0) {
@@ -239,23 +248,17 @@ void BenchTsqrPath(const Options &opts, cublasHandle_t cublas_handle,
   const char *panel_tag =
       (opts.panel_backend == PanelBackend::kTsqr) ? "tsqr" : "cusolver";
 
-  float *d_A0 = nullptr;
   float *d_A = nullptr;
   float *d_tau = nullptr;
   float *d_workspace = nullptr;
-  float *d_Q = nullptr;
   float *d_q_work = nullptr;
   int *d_info = nullptr;
   int64_t lwork = 0;
 
-  CheckCuda(cudaMalloc(&d_A0, sizeof(float) * static_cast<size_t>(m) * n),
-            "cudaMalloc(d_A0)");
   CheckCuda(cudaMalloc(&d_A, sizeof(float) * static_cast<size_t>(m) * n),
             "cudaMalloc(d_A)");
   CheckCuda(cudaMalloc(&d_tau, sizeof(float) * n), "cudaMalloc(d_tau)");
   CheckCuda(cudaMalloc(&d_info, sizeof(int)), "cudaMalloc(d_info)");
-
-  generate_random_matrix_gpu(d_A0, m, n, lda);
 
   oslaHandle_t osla_handle = {cusolver_handle};
   oslaStatus_t lwork_status =
@@ -268,17 +271,16 @@ void BenchTsqrPath(const Options &opts, cublasHandle_t cublas_handle,
 
   size_t q_work_elems = 0;
   if (opts.with_q) {
-    CheckCuda(cudaMalloc(&d_Q, sizeof(float) * static_cast<size_t>(m) * n),
-              "cudaMalloc(d_Q)");
     q_work_elems = static_cast<size_t>(opts.nb) * static_cast<size_t>(n);
     CheckCuda(cudaMalloc(&d_q_work, sizeof(float) * q_work_elems),
               "cudaMalloc(d_q_work)");
   }
 
   auto setup = [&]() {
-    CheckCuda(cudaMemcpy(d_A, d_A0, sizeof(float) * static_cast<size_t>(m) * n,
-                         cudaMemcpyDeviceToDevice),
-              "cudaMemcpy(A0->A)");
+    // Recreate the same seeded input directly in d_A. This keeps input
+    // generation outside the measured QR stages without retaining a second
+    // full-size matrix on the GPU.
+    generate_random_matrix_gpu(d_A, m, n, lda);
   };
   auto geqrf_fn = [&]() {
     oslaStatus_t status = oslaSgeqrfDb(osla_handle, m, n, d_A, lda, d_tau, d_workspace,
@@ -331,7 +333,10 @@ void BenchTsqrPath(const Options &opts, cublasHandle_t cublas_handle,
       float *R = d_workspace;
       float *Y = R + opts.b * opts.b;
       float *W = Y + static_cast<size_t>(m) * n;
-      GenerateExplicitQFromWY(m, n, opts.nb, W, Y, d_Q, d_q_work, q_work_elems,
+      // The factorized A is no longer needed after W/Y have been produced, so
+      // reuse its storage for explicit Q instead of allocating another m*n
+      // buffer.
+      GenerateExplicitQFromWY(m, n, opts.nb, W, Y, d_A, d_q_work, q_work_elems,
                               cublas_handle);
       CheckCuda(cudaGetLastError(), "GenerateExplicitQFromWY");
     };
@@ -356,14 +361,10 @@ void BenchTsqrPath(const Options &opts, cublasHandle_t cublas_handle,
   if (d_q_work) {
     CheckCuda(cudaFree(d_q_work), "cudaFree(d_q_work)");
   }
-  if (d_Q) {
-    CheckCuda(cudaFree(d_Q), "cudaFree(d_Q)");
-  }
   CheckCuda(cudaFree(d_workspace), "cudaFree(d_workspace)");
   CheckCuda(cudaFree(d_info), "cudaFree(d_info)");
   CheckCuda(cudaFree(d_tau), "cudaFree(d_tau)");
   CheckCuda(cudaFree(d_A), "cudaFree(d_A)");
-  CheckCuda(cudaFree(d_A0), "cudaFree(d_A0)");
 }
 
 void BenchCusolverPath(const Options &opts, cusolverDnHandle_t cusolver_handle) {
@@ -519,6 +520,8 @@ int main(int argc, char **argv) {
             << " b=" << opts.b << " iters=" << opts.iters << " warmup=" << opts.warmup
             << " with_q=" << (opts.with_q ? "true" : "false")
             << " stage_timing=true"
+            << " cusolver_reference="
+            << (opts.run_cusolver_reference ? "true" : "false")
             << " panel_backend="
             << (opts.panel_backend == PanelBackend::kTsqr ? "tsqr" : "cusolver")
             << std::endl;
@@ -526,7 +529,9 @@ int main(int argc, char **argv) {
   setenv("OSLA_GEQRF_DB_PANEL_BACKEND",
          opts.panel_backend == PanelBackend::kTsqr ? "tsqr" : "cusolver", 1);
   BenchTsqrPath(opts, cublas_handle, cusolver_handle);
-  BenchCusolverPath(opts, cusolver_handle);
+  if (opts.run_cusolver_reference) {
+    BenchCusolverPath(opts, cusolver_handle);
+  }
 
   CheckCusolver(cusolverDnDestroy(cusolver_handle), "cusolverDnDestroy");
   CheckCublas(cublasDestroy(cublas_handle), "cublasDestroy");

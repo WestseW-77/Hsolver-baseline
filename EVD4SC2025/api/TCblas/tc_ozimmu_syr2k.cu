@@ -78,7 +78,7 @@ void tc_ozimmu_syr2k_p2(cublasHandle_t handle,
   else if (std::is_same<T, float>::value)
   {
     cuda_data_type      = CUDA_R_32F;
-    cublas_compute_type = CUBLAS_COMPUTE_32F;
+    cublas_compute_type = CUBLAS_COMPUTE_32F_FAST_TF32;
   }
   else if (std::is_same<T, half>::value)
   {
@@ -366,7 +366,7 @@ void tc_ozimmu_syr2k_p3(cublasHandle_t handle,
   cublasComputeType_t cublas_compute_type;
 
   cuda_data_type      = CUDA_R_32F;
-  cublas_compute_type = CUBLAS_COMPUTE_32F;
+  cublas_compute_type = CUBLAS_COMPUTE_32F_FAST_TF32;
 
   // printf("n=%ld, k=%ld,nb=%ld,length=%d.\n", n, k, nb, length);
 

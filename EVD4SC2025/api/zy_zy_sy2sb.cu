@@ -65,7 +65,7 @@ void my_ZY_ZY_SBR_Vector(cusolverDnHandle_t cusolver_handle,
   else if (std::is_same<T, float>::value)
   {
     cuda_data_type      = CUDA_R_32F;
-    cublas_compute_type = CUBLAS_COMPUTE_32F;
+    cublas_compute_type = CUBLAS_COMPUTE_32F_FAST_TF32;
   }
   else if (std::is_same<T, half>::value)
   {
@@ -504,4 +504,25 @@ template void my_ZY_ZY_SBR_Vector(cusolverDnHandle_t cusolver_handle,
                   double *dR,
                   long ldR,
                   double *work,
+                  int *info);
+
+template void my_ZY_ZY_SBR_Vector(cusolverDnHandle_t cusolver_handle,
+                  cublasHandle_t cublas_handle,
+                  long M,
+                  long N,
+                  long b,
+                  long nb,
+                  float *dOriA,
+                  long ldOriA,
+                  float *dA,
+                  long ldA,
+                  float *dW,
+                  long ldW,
+                  float *dY,
+                  long ldY,
+                  float *dZ,
+                  long ldZ,
+                  float *dR,
+                  long ldR,
+                  float *work,
                   int *info);

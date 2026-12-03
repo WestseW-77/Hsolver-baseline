@@ -1,0 +1,13 @@
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 16384 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 20480 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 24576 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 28672 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 32768 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 36864 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 40960 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 45056 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 49152 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 53248 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 57344 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 61440 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/potrf_bench --n 65536 --iters 10 --warmup 2

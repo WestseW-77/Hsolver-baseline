@@ -10,8 +10,18 @@ set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
 find_package(CUDAToolkit REQUIRED)
 
-add_subdirectory(${PROJECT_SOURCE_DIR}/external/googletest)
+option(OSLA_BUILD_TESTS "Build OSLA correctness tests" OFF)
 
 add_subdirectory(src)
-add_subdirectory(test)
+
+if(OSLA_BUILD_TESTS)
+  if(NOT EXISTS "${PROJECT_SOURCE_DIR}/external/googletest/CMakeLists.txt")
+    message(FATAL_ERROR
+      "OSLA_BUILD_TESTS=ON requires GoogleTest in external/googletest")
+  endif()
+  enable_testing()
+  add_subdirectory(${PROJECT_SOURCE_DIR}/external/googletest)
+  add_subdirectory(test)
+endif()
+
 add_subdirectory(Bench)

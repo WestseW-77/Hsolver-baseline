@@ -51,7 +51,7 @@ void hou_tsqr_panel(cublasHandle_t cublas_handle,
   else if (std::is_same<T, float>::value)
   {
     cuda_data_type      = CUDA_R_32F;
-    cublas_compute_type = CUBLAS_COMPUTE_32F;
+    cublas_compute_type = CUBLAS_COMPUTE_32F_FAST_TF32;
   }
   else if (std::is_same<T, half>::value)
   {

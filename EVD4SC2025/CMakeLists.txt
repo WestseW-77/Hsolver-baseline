@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.12)
 
 
-set(CMAKE_BUILD_TYPE "Debug")
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
+endif()
 set(CMAKE_CXX_FLAGS_DEBUG "$ENV{CXXFLAGS} -O0 -Wall -g -G -lineinfo -ggdb -DDEBUG")
 set(CMAKE_C_FLAGS_DEBUG "$ENV{CFLAGS} -O0 -Wall -g -G -lineinfo -ggdb -DDEBUG")
 
@@ -22,7 +24,9 @@ set(CMAKE_CUDA_USE_RESPONSE_FILE_FOR_OBJECTS 0)
 set(CMAKE_VERBOSE_MAKEFILE ON)
 
 
-set(CMAKE_CUDA_ARCHITECTURES 90)
+if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+    set(CMAKE_CUDA_ARCHITECTURES 90 CACHE STRING "CUDA architectures")
+endif()
 
 # set(CMAKE_CUDA_COMPILER /usr/local/cuda-12.6/bin/nvcc)
 project(myqrcode LANGUAGES CXX CUDA)

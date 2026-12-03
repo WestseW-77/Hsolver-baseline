@@ -17,10 +17,9 @@ foreach(SRC ${CODE_SOURCES})
     target_link_libraries(${NAME} curand cusolver cublas)
 
 
-    if(${NAME} STREQUAL "myEVD")
-        
+    if(${NAME} STREQUAL "myEVD" OR ${NAME} STREQUAL "myEVD_fp32")
+        target_compile_definitions(${NAME} PRIVATE MKL_ILP64)
         target_link_libraries(${NAME} mkl_gf_ilp64 mkl_gnu_thread mkl_core gomp "-fopenmp")
-        
     endif()
     
 

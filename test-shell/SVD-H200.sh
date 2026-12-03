@@ -1,0 +1,13 @@
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 16384 16384 32 1024 1
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 20480 20480 32 1024 1
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 24576 24576 32 1024 1
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 28672 28672 32 1024 1
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 32768 32768 32 1024 1
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 36864 36864 32 1024 1
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 40960 40960 32 1024 1
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 45056 45056 32 1024 1
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 49152 49152 32 1024 1
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 53248 53248 32 1024 1
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 57344 57344 32 1024 1
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 61440 61440 32 1024 1
+./openCode4TACO_SVD/build-h200-sm90-cuda12.8/src/SVD/my_SVD_2Side_SBR_V4 65536 65536 32 1024 1

@@ -43,7 +43,7 @@ void panelQR(cusolverDnHandle_t cusolver_handle,
   else if (std::is_same<T, float>::value)
   {
     cuda_data_type      = CUDA_R_32F;
-    cublas_compute_type = CUBLAS_COMPUTE_32F;
+    cublas_compute_type = CUBLAS_COMPUTE_32F_FAST_TF32;
   }
   else if (std::is_same<T, half>::value)
   {
@@ -278,7 +278,7 @@ void panelQR(cusolverDnHandle_t cusolver_handle,
   cublasComputeType_t cublas_compute_type;
 
   cuda_data_type      = CUDA_R_32F;
-  cublas_compute_type = CUBLAS_COMPUTE_32F;
+  cublas_compute_type = CUBLAS_COMPUTE_32F_FAST_TF32;
 
   if (n <= 32)
   {

@@ -1,0 +1,13 @@
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 16384 --n 16384 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 20480 --n 20480 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 24576 --n 24576 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 28672 --n 28672 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 32768 --n 32768 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 36864 --n 36864 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 40960 --n 40960 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 45056 --n 45056 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 49152 --n 49152 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 53248 --n 53248 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 57344 --n 57344 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 61440 --n 61440 --iters 10 --warmup 2
+./OSLA/build-h200-sm90-cuda13.2/Bench/getrf_bench --m 65536 --n 65536 --iters 10 --warmup 2
